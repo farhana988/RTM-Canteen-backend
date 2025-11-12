@@ -25,13 +25,48 @@ async function run() {
     // Connect the client to the server	(optional starting in v4.7)
     await client.connect();
 
-    const menuCollection = client.db("rtmCanteenDb").collection("menu");
+    const db = client.db("rtmCanteenDb");
+
+    // all collections
+    const menuCollection = db.collection("menu");
+    const cartCollection = db.collection("carts");
 
     // ------------------ menu apis ---------------------------------
+
+    // get all menu
     app.get("/menu", async (req, res) => {
       const result = await menuCollection.find().toArray();
       res.send(result);
     });
+
+
+
+
+
+
+
+
+
+    // ------------------ cart apis ---------------------------------
+
+
+// add item to cart
+    app.post('/carts', async (req, res) => {
+      const cartItem = req.body;
+      const result = await cartCollection.insertOne(cartItem);
+      res.send(result);
+    });
+
+
+
+
+
+
+
+
+
+
+
 
     // Send a ping to confirm a successful connection
     await client.db("admin").command({ ping: 1 });
