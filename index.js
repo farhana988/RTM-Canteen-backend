@@ -30,6 +30,21 @@ async function run() {
     // all collections
     const menuCollection = db.collection("menu");
     const cartCollection = db.collection("carts");
+    const userCollection = db.collection("users");
+
+    // ------------------ user apis ---------------------------------
+    
+    // add a user to db
+    app.post("/users", async (req, res) => {
+      const user = req.body;
+      const query = { email: user.email };
+      const existingUser = await userCollection.findOne(query);
+      if (existingUser) {
+        return res.send({ message: "user already exists", insertedId: null });
+      }
+      const result = await userCollection.insertOne(user);
+      res.send(result);
+    });
 
     // ------------------ menu apis ---------------------------------
 
@@ -56,30 +71,19 @@ async function run() {
       res.send(result);
     });
 
-// delete items from cart 
-   app.delete('/carts/:id', async (req, res) => {
-  try {
-    const id = req.params.id;
-    const query = { _id: new ObjectId(id) };
-    const result = await cartCollection.deleteOne(query);
-    res.send(result);
-  } catch (error) {
-    console.error("Error deleting item:", error);
-    res.status(500).send({ message: "Server error", error: error.message });
-  }
-});
+    // delete items from cart
+    app.delete("/carts/:id", async (req, res) => {
+      try {
+        const id = req.params.id;
+        const query = { _id: new ObjectId(id) };
+        const result = await cartCollection.deleteOne(query);
+        res.send(result);
+      } catch (error) {
+        console.error("Error deleting item:", error);
+        res.status(500).send({ message: "Server error", error: error.message });
+      }
+    });
 
-
-
-
-
-
-
-
-
-
-
-    
     // Send a ping to confirm a successful connection
     await client.db("admin").command({ ping: 1 });
     console.log(
