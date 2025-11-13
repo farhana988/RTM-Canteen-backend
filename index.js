@@ -33,7 +33,7 @@ async function run() {
     const userCollection = db.collection("users");
 
     // ------------------ user apis ---------------------------------
-    
+
     // add a user to db
     app.post("/users", async (req, res) => {
       const user = req.body;
@@ -43,6 +43,12 @@ async function run() {
         return res.send({ message: "user already exists", insertedId: null });
       }
       const result = await userCollection.insertOne(user);
+      res.send(result);
+    });
+
+    // get all users
+    app.get("/users", async (req, res) => {
+      const result = await userCollection.find().toArray();
       res.send(result);
     });
 
