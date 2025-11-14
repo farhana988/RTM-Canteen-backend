@@ -139,6 +139,14 @@ async function run() {
       res.send(result);
     });
 
+    // get single menu
+    app.get("/menu/:id", async (req, res) => {
+      const id = req.params.id;
+      const query = { _id: new ObjectId(id) };
+      const result = await menuCollection.findOne(query);
+      res.send(result);
+    });
+
     // delete menu item
     app.delete("/menu/:id", verifyToken, verifyAdmin, async (req, res) => {
       const id = req.params.id;
@@ -147,13 +155,61 @@ async function run() {
       res.send(result);
     });
 
-    // ------------------ cart apis ---------------------------------
+    // update menu item
+    app.patch("/menu/:id", verifyToken, verifyAdmin, async (req, res) => {
+      const item = req.body;
+      const id = req.params.id;
+      const filter = { _id: new ObjectId(id) };
+      const updatedDoc = {
+        $set: {
+          name: item.name,
+          category: item.category,
+          price: item.price,
+          recipe: item.recipe,
+          quantity: item.quantity,
+          image: item.image,
+        },
+      };
 
+      const result = await menuCollection.updateOne(filter, updatedDoc);
+      res.send(result);
+    });
+
+    // ------------------ cart apis ---------------------------------
     // add item to cart
     app.post("/carts", async (req, res) => {
-      const cartItem = req.body;
-      const result = await cartCollection.insertOne(cartItem);
-      res.send(result);
+      try {
+        const cartItem = req.body;
+        const menuId = req.body.menuId;
+
+        if (!menuId || !ObjectId.isValid(menuId)) {
+          return res.status(400).send({ error: "Invalid menuId" });
+        }
+
+        const menuObjectId = new ObjectId(menuId);
+
+        const menuItem = await menuCollection.findOne({ _id: menuObjectId });
+
+        if (!menuItem) {
+          return res.status(404).send({ error: "Menu item not found" });
+        }
+
+        if (menuItem.quantity <= 0) {
+          return res.status(400).send({ error: "Item is out of stock" });
+        }
+
+        await menuCollection.updateOne(
+          { _id: menuObjectId },
+          { $inc: { quantity: -1 } }
+        );
+
+        const result = await cartCollection.insertOne(cartItem);
+
+        res.send(result);
+      } catch (error) {
+        console.error(error);
+        res.status(500).send({ error: "Internal Server Error" });
+      }
     });
 
     // get all cart items
@@ -167,10 +223,33 @@ async function run() {
     // delete items from cart
     app.delete("/carts/:id", async (req, res) => {
       try {
-        const id = req.params.id;
-        const query = { _id: new ObjectId(id) };
-        const result = await cartCollection.deleteOne(query);
-        res.send(result);
+        const cartId = req.params.id;
+        if (!ObjectId.isValid(cartId)) {
+          return res.status(400).send({ error: "Invalid cart ID" });
+        }
+
+        const cartObjectId = new ObjectId(cartId);
+
+        const cartItem = await cartCollection.findOne({ _id: cartObjectId });
+
+        if (!cartItem) {
+          return res.status(404).send({ error: "Cart item not found" });
+        }
+
+        const menuId = cartItem.menuId;
+
+        const deleteResult = await cartCollection.deleteOne({
+          _id: cartObjectId,
+        });
+
+        if (menuId && ObjectId.isValid(menuId)) {
+          await menuCollection.updateOne(
+            { _id: new ObjectId(menuId) },
+            { $inc: { quantity: 1 } }
+          );
+        }
+
+        res.send(deleteResult);
       } catch (error) {
         console.error("Error deleting item:", error);
         res.status(500).send({ message: "Server error", error: error.message });
