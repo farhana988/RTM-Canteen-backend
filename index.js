@@ -32,6 +32,7 @@ async function run() {
     const menuCollection = db.collection("menu");
     const cartCollection = db.collection("carts");
     const userCollection = db.collection("users");
+    const orderCollection = db.collection("orders");
 
     // ------------------ jwt related api ---------------------------------
     app.post("/jwt", async (req, res) => {
@@ -176,6 +177,7 @@ async function run() {
     });
 
     // ------------------ cart apis ---------------------------------
+
     // add item to cart
     app.post("/carts", async (req, res) => {
       try {
@@ -254,6 +256,25 @@ async function run() {
         console.error("Error deleting item:", error);
         res.status(500).send({ message: "Server error", error: error.message });
       }
+    });
+
+    // ------------------ order apis ---------------------------------
+
+    app.post("/orders", async (req, res) => {
+      const order = req.body;
+      const orderResult = await orderCollection.insertOne(order);
+
+      //  carefully delete each item from the cart
+      console.log("order info", order);
+      const query = {
+        _id: {
+          $in: order.cartIds.map((id) => new ObjectId(id)),
+        },
+      };
+
+      const deleteResult = await cartCollection.deleteMany(query);
+
+      res.send({ orderResult, deleteResult });
     });
 
     // ------------------ end ---------------------------------
