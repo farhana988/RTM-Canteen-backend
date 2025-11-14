@@ -259,13 +259,11 @@ async function run() {
     });
 
     // ------------------ order apis ---------------------------------
-
+    // add order
     app.post("/orders", async (req, res) => {
       const order = req.body;
       const orderResult = await orderCollection.insertOne(order);
 
-      //  carefully delete each item from the cart
-      console.log("order info", order);
       const query = {
         _id: {
           $in: order.cartIds.map((id) => new ObjectId(id)),
@@ -275,6 +273,16 @@ async function run() {
       const deleteResult = await cartCollection.deleteMany(query);
 
       res.send({ orderResult, deleteResult });
+    });
+
+    // get order history
+    app.get("/orders/:email", verifyToken, async (req, res) => {
+      const query = { email: req.params.email };
+      if (req.params.email !== req.decoded.email) {
+        return res.status(403).send({ message: "forbidden access" });
+      }
+      const result = await orderCollection.find(query).toArray();
+      res.send(result);
     });
 
     // ------------------ end ---------------------------------
