@@ -285,6 +285,49 @@ async function run() {
       res.send(result);
     });
 
+    // get all orders (admin only)
+    app.get("/orders", verifyToken, verifyAdmin, async (req, res) => {
+      const result = await orderCollection.find().toArray();
+      res.send(result);
+    });
+
+    // update order status
+    app.patch(
+      "/orders/:id/status",
+      verifyToken,
+      verifyAdmin,
+      async (req, res) => {
+        const id = req.params.id;
+        const { status } = req.body;
+
+        const order = await orderCollection.findOne({ _id: new ObjectId(id) });
+
+        if (!order) return res.status(404).send({ error: "Order not found" });
+
+        const current = order.status;
+
+        const allowedTransitions = {
+          pending: ["pending", "confirmed", "cancelled"],
+          confirmed: ["confirmed", "completed"],
+          completed: [],
+          cancelled: [],
+        };
+
+        if (!allowedTransitions[current].includes(status)) {
+          return res.status(400).send({
+            error: `Invalid status transition: ${current} → ${status}`,
+          });
+        }
+
+        const result = await orderCollection.updateOne(
+          { _id: new ObjectId(id) },
+          { $set: { status } }
+        );
+
+        res.send(result);
+      }
+    );
+
     // ------------------ end ---------------------------------
     // Send a ping to confirm a successful connection
     await client.db("admin").command({ ping: 1 });
